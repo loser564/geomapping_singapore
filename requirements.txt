@@ -1,0 +1,8 @@
+python-dotenv
+requests
+folium
+pandas
+numpy
+matplotlib
+seaborn
+scikit-learn
