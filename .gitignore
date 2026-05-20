@@ -11,7 +11,7 @@ env/
 .env.*
 
 # OneMap cache
-onemap_prefix_cache.json
+# onemap_prefix_cache.json
 
 # Data (often sensitive / de-identified PHI)
 data/
