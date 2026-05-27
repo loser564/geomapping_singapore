@@ -36,7 +36,8 @@ logging.basicConfig(
 )
 log = logging.getLogger(__name__)
 
-CACHE_FILE = Path("onemap_prefix_cache.json")
+CACHE_FILE    = Path("onemap_prefix_cache.json")
+SNAPSHOT_FILE = Path("sector_snapshot.json")
 
 ONEMAP_SEARCH_URL = "https://www.onemap.gov.sg/api/common/elastic/search"
 ONEMAP_AUTH_URL = "https://www.onemap.gov.sg/api/auth/post/getToken"
@@ -46,72 +47,72 @@ ONEMAP_AUTH_URL = "https://www.onemap.gov.sg/api/auth/post/getToken"
 # 2-digit postal sector -> region/town
 # ---------------------------------------------------------------------------
 SECTOR_TO_REGION: dict[str, str] = {
-    "01": "Raffles Place / Cecil / Marina / People's Park",
-    "02": "Raffles Place / Cecil / Marina / People's Park",
-    "03": "Raffles Place / Cecil / Marina / People's Park",
-    "04": "Raffles Place / Cecil / Marina / People's Park",
-    "05": "Raffles Place / Cecil / Marina / People's Park",
-    "06": "Raffles Place / Cecil / Marina / People's Park",
-    "07": "Anson / Tanjong Pagar",
-    "08": "Anson / Tanjong Pagar",
-    "09": "Queenstown / Tiong Bahru",
-    "10": "Queenstown / Tiong Bahru",
-    "11": "Telok Blangah / Harbourfront",
-    "12": "Telok Blangah / Harbourfront",
-    "13": "Telok Blangah / Harbourfront",
-    "14": "Pasir Panjang / Hong Leong Garden / Clementi New Town",
-    "15": "Pasir Panjang / Hong Leong Garden / Clementi New Town",
-    "16": "Pasir Panjang / Hong Leong Garden / Clementi New Town",
-    "17": "High Street / Beach Road (part)",
-    "18": "Middle Road / Golden Mile",
-    "19": "Middle Road / Golden Mile",
-    "20": "Little India",
-    "21": "Little India",
+    "01": "Boat Quay / Raffles Place / Marina / Cecil / People's Park",
+    "02": "Boat Quay / Raffles Place / Marina / Cecil / People's Park",
+    "03": "Boat Quay / Raffles Place / Marina / Cecil / People's Park",
+    "04": "Boat Quay / Raffles Place / Marina / Cecil / People's Park",
+    "05": "Boat Quay / Raffles Place / Marina / Cecil / People's Park",
+    "06": "Boat Quay / Raffles Place / Marina / Cecil / People's Park",
+    "07": "Chinatown / Tanjong Pagar / Anson",
+    "08": "Chinatown / Tanjong Pagar / Anson",
+    "09": "Harbourfront / Telok Blangah",
+    "10": "Harbourfront / Telok Blangah",
+    "11": "Buona Vista / West Coast / Pasir Panjang / Hong Leong Garden / Clementi New Town",
+    "12": "Buona Vista / West Coast / Pasir Panjang / Hong Leong Garden / Clementi New Town",
+    "13": "Buona Vista / West Coast / Pasir Panjang / Hong Leong Garden / Clementi New Town",
+    "14": "Alexandra / Commonwealth / Queenstown / Tiong Bahru",
+    "15": "Alexandra / Commonwealth / Queenstown / Tiong Bahru",
+    "16": "Alexandra / Commonwealth / Queenstown / Tiong Bahru",
+    "17": "City Hall / Clarke Quay / High Street",
+    "18": "Beach Road / Bugis / Rochor / Middle Road / Golden Mile",
+    "19": "Beach Road / Bugis / Rochor / Middle Road / Golden Mile",
+    "20": "Farrer Park / Serangoon Road / Little India",
+    "21": "Farrer Park / Serangoon Road / Little India",
     "22": "Orchard / Cairnhill / River Valley",
     "23": "Orchard / Cairnhill / River Valley",
     "24": "Ardmore / Bukit Timah / Holland Road / Tanglin",
     "25": "Ardmore / Bukit Timah / Holland Road / Tanglin",
     "26": "Ardmore / Bukit Timah / Holland Road / Tanglin",
     "27": "Ardmore / Bukit Timah / Holland Road / Tanglin",
-    "28": "Watten Estate / Novena / Thomson",
-    "29": "Watten Estate / Novena / Thomson",
-    "30": "Watten Estate / Novena / Thomson",
+    "28": "Newton / Novena / Watten Estate / Thomson",
+    "29": "Newton / Novena / Watten Estate / Thomson",
+    "30": "Newton / Novena / Watten Estate / Thomson",
     "31": "Balestier / Toa Payoh / Serangoon",
     "32": "Balestier / Toa Payoh / Serangoon",
     "33": "Balestier / Toa Payoh / Serangoon",
-    "34": "Macpherson / Braddell",
-    "35": "Macpherson / Braddell",
-    "36": "Macpherson / Braddell",
-    "37": "Macpherson / Braddell",
-    "38": "Geylang / Eunos",
-    "39": "Geylang / Eunos",
-    "40": "Geylang / Eunos",
-    "41": "Geylang / Eunos",
-    "42": "Katong / Joo Chiat / Amber Road",
-    "43": "Katong / Joo Chiat / Amber Road",
-    "44": "Katong / Joo Chiat / Amber Road",
-    "45": "Katong / Joo Chiat / Amber Road",
+    "34": "Macpherson / Potong Pasir / Braddell",
+    "35": "Macpherson / Potong Pasir / Braddell",
+    "36": "Macpherson / Potong Pasir / Braddell",
+    "37": "Macpherson / Potong Pasir / Braddell",
+    "38": "Kembangan / Eunos / Paya Lebar / Geylang",
+    "39": "Kembangan / Eunos / Paya Lebar / Geylang",
+    "40": "Kembangan / Eunos / Paya Lebar / Geylang",
+    "41": "Kembangan / Eunos / Paya Lebar / Geylang",
+    "42": "East Coast / Marine Parade / Katong / Joo Chiat / Amber Road",
+    "43": "East Coast / Marine Parade / Katong / Joo Chiat / Amber Road",
+    "44": "East Coast / Marine Parade / Katong / Joo Chiat / Amber Road",
+    "45": "East Coast / Marine Parade / Katong / Joo Chiat / Amber Road",
     "46": "Bedok / Upper East Coast / Eastwood / Kew Drive",
     "47": "Bedok / Upper East Coast / Eastwood / Kew Drive",
     "48": "Bedok / Upper East Coast / Eastwood / Kew Drive",
-    "49": "Loyang / Changi",
-    "50": "Loyang / Changi",
-    "81": "Loyang / Changi",
+    "49": "Changi Airport / Changi Village / Loyang",
+    "50": "Changi Airport / Changi Village / Loyang",
+    "81": "Changi Airport / Changi Village / Loyang",
     "51": "Tampines / Pasir Ris",
     "52": "Tampines / Pasir Ris",
-    "53": "Serangoon Garden / Hougang / Punggol",
-    "54": "Serangoon Garden / Hougang / Punggol",
-    "55": "Serangoon Garden / Hougang / Punggol",
-    "82": "Serangoon Garden / Hougang / Punggol",
-    "56": "Bishan / Ang Mo Kio",
-    "57": "Bishan / Ang Mo Kio",
+    "53": "Serangoon Gardens / Hougang / Punggol / Sengkang",
+    "54": "Serangoon Gardens / Hougang / Punggol / Sengkang",
+    "55": "Serangoon Gardens / Hougang / Punggol / Sengkang",
+    "82": "Serangoon Gardens / Hougang / Punggol / Sengkang",
+    "56": "Ang Mo Kio / Bishan / Thomson",
+    "57": "Bishan / Ang Mo Kio / Thomson",
     "58": "Upper Bukit Timah / Clementi Park / Ulu Pandan",
     "59": "Upper Bukit Timah / Clementi Park / Ulu Pandan",
-    "60": "Jurong",
-    "61": "Jurong",
-    "62": "Jurong",
-    "63": "Jurong",
-    "64": "Jurong",
+    "60": "Boon Lay / Jurong / Tuas",
+    "61": "Boon Lay / Jurong / Tuas",
+    "62": "Boon Lay / Jurong / Tuas",
+    "63": "Boon Lay / Jurong / Tuas",
+    "64": "Boon Lay / Jurong / Tuas",
     "65": "Hillview / Dairy Farm / Bukit Panjang / Choa Chu Kang",
     "66": "Hillview / Dairy Farm / Bukit Panjang / Choa Chu Kang",
     "67": "Hillview / Dairy Farm / Bukit Panjang / Choa Chu Kang",
@@ -119,14 +120,14 @@ SECTOR_TO_REGION: dict[str, str] = {
     "69": "Lim Chu Kang / Tengah",
     "70": "Lim Chu Kang / Tengah",
     "71": "Lim Chu Kang / Tengah",
-    "72": "Kranji / Woodgrove / Woodlands",
-    "73": "Kranji / Woodgrove / Woodlands",
-    "77": "Upper Thomson / Springleaf",
-    "78": "Upper Thomson / Springleaf",
+    "72": "Admiralty / Woodlands / Kranji / Woodgrove",
+    "73": "Admiralty / Woodlands / Kranji / Woodgrove",
+    "77": "Mandai / Upper Thomson / Springleaf",
+    "78": "Mandai / Upper Thomson / Springleaf",
     "75": "Yishun / Sembawang",
     "76": "Yishun / Sembawang",
-    "79": "Seletar",
-    "80": "Seletar",
+    "79": "Seletar / Yio Chu Kang",
+    "80": "Seletar / Yio Chu Kang",
 }
 
 
@@ -188,6 +189,35 @@ def _load_cache() -> dict:
 
 def _save_cache(cache: dict) -> None:
     CACHE_FILE.write_text(json.dumps(cache, indent=2))
+
+
+def _load_sector_snapshot() -> dict[str, str]:
+    if SNAPSHOT_FILE.exists():
+        return json.loads(SNAPSHOT_FILE.read_text())
+    return {}
+
+
+def _save_sector_snapshot() -> None:
+    SNAPSHOT_FILE.write_text(json.dumps(SECTOR_TO_REGION, indent=2))
+
+
+def _evict_changed_prefixes(cache: dict, old_snapshot: dict[str, str]) -> int:
+    """Delete cache entries whose sector was added, removed, or remapped."""
+    changed_sectors = {
+        sector
+        for sector in set(old_snapshot) | set(SECTOR_TO_REGION)
+        if old_snapshot.get(sector) != SECTOR_TO_REGION.get(sector)
+    }
+    if not changed_sectors:
+        return 0
+    evicted = 0
+    for sector in changed_sectors:
+        for digit in "0123456789":
+            prefix = f"{sector}{digit}"
+            if prefix in cache:
+                del cache[prefix]
+                evicted += 1
+    return evicted
 
 
 def find_valid_postals_for_prefix(
@@ -330,6 +360,12 @@ def build_region_atlas(
     token = get_auth_token(strict=True)
     cache = _load_cache()
 
+    old_snapshot = _load_sector_snapshot()
+    evicted = _evict_changed_prefixes(cache, old_snapshot)
+    if evicted:
+        log.info("Sector map changed: evicted %d stale cache entries.", evicted)
+        _save_cache(cache)
+
     # Every 3-digit prefix that lives under a known sector
     prefixes = [
         f"{sector}{d}"
@@ -347,6 +383,7 @@ def build_region_atlas(
             _save_cache(cache)
             log.info("Atlas progress: %d/%d", i, len(to_fetch))
     _save_cache(cache)
+    _save_sector_snapshot()
 
     # Write the CSV of town<->postal pairings
     rows: list[dict] = []

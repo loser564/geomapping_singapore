@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Singapore Postal Region Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; height: 100vh; overflow: hidden; }
+    #root { display: flex; height: 100vh; }
+    #map { width: 100%; height: 100%; }
+
+    .sidebar {
+      width: 300px;
+      min-width: 300px;
+      background: #1a1b2e;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 1000;
+    }
+    .sidebar-header {
+      padding: 18px 16px 12px;
+      border-bottom: 1px solid #2d3561;
+      flex-shrink: 0;
+    }
+    .sidebar-header h1 {
+      font-size: 15px;
+      font-weight: 700;
+      color: #e2e8f0;
+      letter-spacing: 0.3px;
+    }
+    .sidebar-header p {
+      font-size: 11px;
+      color: #7f8ea3;
+      margin-top: 2px;
+    }
+    .search-box {
+      padding: 12px 14px;
+      border-bottom: 1px solid #2d3561;
+      flex-shrink: 0;
+    }
+    .search-box input {
+      width: 100%;
+      background: #0f1020;
+      border: 1px solid #2d3561;
+      border-radius: 6px;
+      padding: 8px 10px;
+      color: #e2e8f0;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .search-box input:focus { border-color: #5b6fe6; }
+    .search-box input::placeholder { color: #4a5568; }
+
+    .filter-controls {
+      padding: 8px 14px;
+      display: flex;
+      gap: 6px;
+      border-bottom: 1px solid #2d3561;
+      flex-shrink: 0;
+    }
+    .filter-controls button {
+      flex: 1;
+      padding: 5px 8px;
+      border-radius: 5px;
+      border: 1px solid #2d3561;
+      background: #0f1020;
+      color: #94a3b8;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .filter-controls button:hover { background: #2d3561; color: #e2e8f0; }
+
+    .stats-bar {
+      padding: 8px 14px;
+      font-size: 11px;
+      color: #64748b;
+      border-bottom: 1px solid #2d3561;
+      flex-shrink: 0;
+    }
+    .stats-bar span { color: #94a3b8; font-weight: 600; }
+
+    .region-list {
+      overflow-y: auto;
+      flex: 1;
+      padding: 6px 0;
+    }
+    .region-list::-webkit-scrollbar { width: 4px; }
+    .region-list::-webkit-scrollbar-track { background: #0f1020; }
+    .region-list::-webkit-scrollbar-thumb { background: #2d3561; border-radius: 2px; }
+
+    .region-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 14px;
+      cursor: pointer;
+      transition: background 0.1s;
+      user-select: none;
+    }
+    .region-item:hover { background: #1e2240; }
+    .region-item.highlighted { background: #1e2240; }
+    .color-dot {
+      width: 11px; height: 11px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 1.5px solid rgba(255,255,255,0.2);
+    }
+    .region-name {
+      font-size: 12px;
+      color: #c1c9d8;
+      flex: 1;
+      line-height: 1.3;
+    }
+    .region-item.disabled .region-name { color: #374151; }
+    .region-item.disabled .color-dot { opacity: 0.3; }
+    .region-count {
+      font-size: 10px;
+      color: #4a5568;
+      flex-shrink: 0;
+    }
+    .zoom-btn {
+      font-size: 10px;
+      padding: 2px 5px;
+      border-radius: 3px;
+      border: 1px solid #2d3561;
+      background: transparent;
+      color: #5b6fe6;
+      cursor: pointer;
+      flex-shrink: 0;
+      opacity: 0;
+      transition: opacity 0.1s;
+    }
+    .region-item:hover .zoom-btn { opacity: 1; }
+    .zoom-btn:hover { background: #2d3561; }
+
+    .map-container {
+      flex: 1;
+      position: relative;
+    }
+    .info-panel {
+      position: absolute;
+      bottom: 24px;
+      right: 16px;
+      z-index: 1000;
+      background: #1a1b2e;
+      border: 1px solid #2d3561;
+      border-radius: 10px;
+      padding: 14px 16px;
+      min-width: 220px;
+      color: #e2e8f0;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+    }
+    .info-panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .info-panel-prefix {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+    .info-panel-close {
+      background: none;
+      border: none;
+      color: #64748b;
+      cursor: pointer;
+      font-size: 16px;
+      line-height: 1;
+      padding: 2px;
+    }
+    .info-panel-close:hover { color: #e2e8f0; }
+    .info-region {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-bottom: 10px;
+      line-height: 1.4;
+    }
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #64748b;
+      padding: 3px 0;
+    }
+    .info-row span:last-child { color: #94a3b8; }
+    .info-dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    const MARKERS = [{"prefix":"018","region":"Raffles Place / Cecil / Marina / People's Park","lat":1.280345,"lng":103.852143,"n":6},{"prefix":"038","region":"Raffles Place / Cecil / Marina / People's Park","lat":1.296664,"lng":103.860236,"n":3},{"prefix":"039","region":"Raffles Place / Cecil / Marina / People's Park","lat":1.288662,"lng":103.858941,"n":2},{"prefix":"048","region":"Raffles Place / Cecil / Marina / People's Park","lat":1.282142,"lng":103.850755,"n":7},{"prefix":"049","region":"Raffles Place / Cecil / Marina / People's Park","lat":1.286528,"lng":103.848724,"n":10},{"prefix":"050","region":"Raffles Place / Cecil / Marina / People's Park","lat":1.281197,"lng":103.843437,"n":3},{"prefix":"051","region":"Raffles Place / Cecil / Marina / People's Park","lat":1.282116,"lng":103.842846,"n":1},{"prefix":"052","region":"Raffles Place / Cecil / Marina / People's Park","lat":1.282364,"lng":103.843448,"n":1},{"prefix":"058","region":"Raffles Place / Cecil / Marina / People's Park","lat":1.283318,"lng":103.843113,"n":10},{"prefix":"059","region":"Raffles Place / Cecil / Marina / People's Park","lat":1.28391,"lng":103.8438,"n":10},{"prefix":"068","region":"Raffles Place / Cecil / Marina / People's Park","lat":1.280025,"lng":103.847731,"n":10},{"prefix":"069","region":"Raffles Place / Cecil / Marina / People's Park","lat":1.282258,"lng":103.845819,"n":10},{"prefix":"078","region":"Anson / Tanjong Pagar","lat":1.277971,"lng":103.84416,"n":4},{"prefix":"079","region":"Anson / Tanjong Pagar","lat":1.277726,"lng":103.844097,"n":8},{"prefix":"080","region":"Anson / Tanjong Pagar","lat":1.273801,"lng":103.834482,"n":2},{"prefix":"081","region":"Anson / Tanjong Pagar","lat":1.276241,"lng":103.843006,"n":1},{"prefix":"088","region":"Anson / Tanjong Pagar","lat":1.279635,"lng":103.843696,"n":10},{"prefix":"089","region":"Anson / Tanjong Pagar","lat":1.271429,"lng":103.842338,"n":10},{"prefix":"090","region":"Queenstown / Tiong Bahru","lat":1.276337,"lng":103.819194,"n":6},{"prefix":"091","region":"Queenstown / Tiong Bahru","lat":1.278883,"lng":103.818989,"n":1},{"prefix":"098","region":"Queenstown / Tiong Bahru","lat":1.222908,"lng":103.861582,"n":10},{"prefix":"099","region":"Queenstown / Tiong Bahru","lat":1.275855,"lng":103.825831,"n":10},{"prefix":"100","region":"Queenstown / Tiong Bahru","lat":1.277223,"lng":103.80872,"n":6},{"prefix":"101","region":"Queenstown / Tiong Bahru","lat":1.281071,"lng":103.811406,"n":1},{"prefix":"102","region":"Queenstown / Tiong Bahru","lat":1.281108,"lng":103.811133,"n":1},{"prefix":"103","region":"Queenstown / Tiong Bahru","lat":1.280903,"lng":103.811146,"n":1},{"prefix":"108","region":"Queenstown / Tiong Bahru","lat":1.272714,"lng":103.805403,"n":3},{"prefix":"109","region":"Queenstown / Tiong Bahru","lat":1.282218,"lng":103.803662,"n":9},{"prefix":"110","region":"Telok Blangah / Harbourfront","lat":1.284607,"lng":103.778638,"n":3},{"prefix":"117","region":"Telok Blangah / Harbourfront","lat":1.280973,"lng":103.790854,"n":10},{"prefix":"118","region":"Telok Blangah / Harbourfront","lat":1.279119,"lng":103.791105,"n":10},{"prefix":"119","region":"Telok Blangah / Harbourfront","lat":1.29298,"lng":103.769601,"n":10},{"prefix":"120","region":"Telok Blangah / Harbourfront","lat":1.322061,"lng":103.766014,"n":10},{"prefix":"121","region":"Telok Blangah / Harbourfront","lat":1.311693,"lng":103.766522,"n":3},{"prefix":"122","region":"Telok Blangah / Harbourfront","lat":1.312666,"lng":103.764624,"n":1},{"prefix":"126","region":"Telok Blangah / Harbourfront","lat":1.298775,"lng":103.764355,"n":10},{"prefix":"127","region":"Telok Blangah / Harbourfront","lat":1.314151,"lng":103.757324,"n":10},{"prefix":"128","region":"Telok Blangah / Harbourfront","lat":1.314845,"lng":103.758719,"n":10},{"prefix":"129","region":"Telok Blangah / Harbourfront","lat":1.321066,"lng":103.757264,"n":10},{"prefix":"130","region":"Telok Blangah / Harbourfront","lat":1.30406,"lng":103.782637,"n":3},{"prefix":"131","region":"Telok Blangah / Harbourfront","lat":1.312243,"lng":103.778445,"n":1},{"prefix":"132","region":"Telok Blangah / Harbourfront","lat":1.312456,"lng":103.778288,"n":1},{"prefix":"138","region":"Telok Blangah / Harbourfront","lat":1.307588,"lng":103.773154,"n":10},{"prefix":"139","region":"Telok Blangah / Harbourfront","lat":1.306937,"lng":103.774023,"n":10},{"prefix":"140","region":"Pasir Panjang / Hong Leong Garden / Clementi New Town","lat":1.293383,"lng":103.809331,"n":10},{"prefix":"141","region":"Pasir Panjang / Hong Leong Garden / Clementi New Town","lat":1.296297,"lng":103.8119,"n":6},{"prefix":"142","region":"Pasir Panjang / Hong Leong Garden / Clementi New Town","lat":1.335508,"lng":103.952771,"n":7},{"prefix":"143","region":"Pasir Panjang / Hong Leong Garden / Clementi New Town","lat":1.295444,"lng":103.809036,"n":2},{"prefix":"144","region":"Pasir Panjang / Hong Leong Garden / Clementi New Town","lat":1.29712,"lng":103.79737,"n":1},{"prefix":"148","region":"Pasir Panjang / Hong Leong Garden / Clementi New Town","lat":1.293048,"lng":103.806248,"n":4},{"prefix":"149","region":"Pasir Panjang / Hong Leong Garden / Clementi New Town","lat":1.297116,"lng":103.808495,"n":10},{"prefix":"150","region":"Pasir Panjang / Hong Leong Garden / Clementi New Town","lat":1.287973,"lng":103.808839,"n":10},{"prefix":"151","region":"Pasir Panjang / Hong Leong Garden / Clementi New Town","lat":1.28745,"lng":103.813445,"n":8},{"prefix":"152","region":"Pasir Panjang / Hong Leong Garden / Clementi New Town","lat":1.284803,"lng":103.823527,"n":3},{"prefix":"153","region":"Pasir Panjang / Hong Leong Garden / Clementi New Town","lat":1.289023,"lng":103.816276,"n":2},{"prefix":"154","region":"Pasir Panjang / Hong Leong Garden / Clementi New Town","lat":1.286296,"lng":103.821526,"n":2},{"prefix":"158","region":"Pasir Panjang / Hong Leong Garden / Clementi New Town","lat":1.290031,"lng":103.817185,"n":1},{"prefix":"159","region":"Pasir Panjang / Hong Leong Garden / Clementi New Town","lat":1.292939,"lng":103.821693,"n":10},{"prefix":"160","region":"Pasir Panjang / Hong Leong Garden / Clementi New Town","lat":1.282559,"lng":103.832234,"n":10},{"prefix":"161","region":"Pasir Panjang / Hong Leong Garden / Clementi New Town","lat":1.280661,"lng":103.824258,"n":5},{"prefix":"162","region":"Pasir Panjang / Hong Leong Garden / Clementi New Town","lat":1.2862,"lng":103.831688,"n":2},{"prefix":"164","region":"Pasir Panjang / Hong Leong Garden / Clementi New Town","lat":1.283621,"lng":103.825391,"n":1},{"prefix":"168","region":"Pasir Panjang / Hong Leong Garden / Clementi New Town","lat":1.282936,"lng":103.840927,"n":9},{"prefix":"169","region":"Pasir Panjang / Hong Leong Garden / Clementi New Town","lat":1.281061,"lng":103.821437,"n":10},{"prefix":"178","region":"High Street / Beach Road (part)","lat":1.293079,"lng":103.851262,"n":2},{"prefix":"179","region":"High Street / Beach Road (part)","lat":1.293161,"lng":103.850409,"n":6},{"prefix":"187","region":"Middle Road / Golden Mile","lat":1.302279,"lng":103.85085,"n":4},{"prefix":"188","region":"Middle Road / Golden Mile","lat":1.300465,"lng":103.855707,"n":10},{"prefix":"189","region":"Middle Road / Golden Mile","lat":1.300537,"lng":103.85936,"n":10},{"prefix":"190","region":"Middle Road / Golden Mile","lat":1.303348,"lng":103.863134,"n":3},{"prefix":"191","region":"Middle Road / Golden Mile","lat":1.305224,"lng":103.863098,"n":1},{"prefix":"198","region":"Middle Road / Golden Mile","lat":1.303237,"lng":103.859076,"n":10},{"prefix":"199","region":"Middle Road / Golden Mile","lat":1.301594,"lng":103.85978,"n":10},{"prefix":"200","region":"Little India","lat":1.306589,"lng":103.855219,"n":4},{"prefix":"207","region":"Little India","lat":1.309687,"lng":103.85613,"n":10},{"prefix":"208","region":"Little India","lat":1.308427,"lng":103.855404,"n":10},{"prefix":"209","region":"Little India","lat":1.311312,"lng":103.860365,"n":10},{"prefix":"210","region":"Little India","lat":1.317167,"lng":103.850243,"n":5},{"prefix":"211","region":"Little India","lat":1.317045,"lng":103.85077,"n":1},{"prefix":"217","region":"Little India","lat":1.315009,"lng":103.855298,"n":10},{"prefix":"218","region":"Little India","lat":1.30967,"lng":103.854037,"n":10},{"prefix":"219","region":"Little India","lat":1.307284,"lng":103.850697,"n":10},{"prefix":"227","region":"Orchard / Cairnhill / River Valley","lat":1.309379,"lng":103.840086,"n":1},{"prefix":"228","region":"Orchard / Cairnhill / River Valley","lat":1.304053,"lng":103.846824,"n":10},{"prefix":"229","region":"Orchard / Cairnhill / River Valley","lat":1.306534,"lng":103.835115,"n":10},{"prefix":"237","region":"Orchard / Cairnhill / River Valley","lat":1.291863,"lng":103.84136,"n":1},{"prefix":"238","region":"Orchard / Cairnhill / River Valley","lat":1.291734,"lng":103.836971,"n":10},{"prefix":"239","region":"Orchard / Cairnhill / River Valley","lat":1.291398,"lng":103.841713,"n":10},{"prefix":"247","region":"Ardmore / Bukit Timah / Holland Road / Tanglin","lat":1.304707,"lng":103.808151,"n":10},{"prefix":"248","region":"Ardmore / Bukit Timah / Holland Road / Tanglin","lat":1.302286,"lng":103.805874,"n":10},{"prefix":"249","region":"Ardmore / Bukit Timah / Holland Road / Tanglin","lat":1.29355,"lng":103.823858,"n":10},{"prefix":"257","region":"Ardmore / Bukit Timah / Holland Road / Tanglin","lat":1.316989,"lng":103.82272,"n":10},{"prefix":"258","region":"Ardmore / Bukit Timah / Holland Road / Tanglin","lat":1.311076,"lng":103.805941,"n":10},{"prefix":"259","region":"Ardmore / Bukit Timah / Holland Road / Tanglin","lat":1.319047,"lng":103.810775,"n":10},{"prefix":"260","region":"Ardmore / Bukit Timah / Holland Road / Tanglin","lat":1.31656,"lng":103.807288,"n":1},{"prefix":"266","region":"Ardmore / Bukit Timah / Holland Road / Tanglin","lat":1.322104,"lng":103.803527,"n":10},{"prefix":"267","region":"Ardmore / Bukit Timah / Holland Road / Tanglin","lat":1.32327,"lng":103.798532,"n":10},{"prefix":"268","region":"Ardmore / Bukit Timah / Holland Road / Tanglin","lat":1.321055,"lng":103.809249,"n":10},{"prefix":"269","region":"Ardmore / Bukit Timah / Holland Road / Tanglin","lat":1.324203,"lng":103.806178,"n":10},{"prefix":"270","region":"Ardmore / Bukit Timah / Holland Road / Tanglin","lat":1.308618,"lng":103.792936,"n":5},{"prefix":"271","region":"Ardmore / Bukit Timah / Holland Road / Tanglin","lat":1.308818,"lng":103.796173,"n":1},{"prefix":"272","region":"Ardmore / Bukit Timah / Holland Road / Tanglin","lat":1.307674,"lng":103.796272,"n":1},{"prefix":"273","region":"Ardmore / Bukit Timah / Holland Road / Tanglin","lat":1.312942,"lng":103.78822,"n":1},{"prefix":"274","region":"Ardmore / Bukit Timah / Holland Road / Tanglin","lat":1.307971,"lng":103.796357,"n":1},{"prefix":"275","region":"Ardmore / Bukit Timah / Holland Road / Tanglin","lat":1.3269,"lng":103.790338,"n":10},{"prefix":"276","region":"Ardmore / Bukit Timah / Holland Road / Tanglin","lat":1.313115,"lng":103.782445,"n":10},{"prefix":"277","region":"Ardmore / Bukit Timah / Holland Road / Tanglin","lat":1.317064,"lng":103.781333,"n":10},{"prefix":"278","region":"Ardmore / Bukit Timah / Holland Road / Tanglin","lat":1.309044,"lng":103.798786,"n":10},{"prefix":"279","region":"Ardmore / Bukit Timah / Holland Road / Tanglin","lat":1.312476,"lng":103.783767,"n":10},{"prefix":"286","region":"Watten Estate / Novena / Thomson","lat":1.328764,"lng":103.805227,"n":10},{"prefix":"287","region":"Watten Estate / Novena / Thomson","lat":1.330113,"lng":103.809575,"n":10},{"prefix":"288","region":"Watten Estate / Novena / Thomson","lat":1.348489,"lng":103.791528,"n":10},{"prefix":"289","region":"Watten Estate / Novena / Thomson","lat":1.328083,"lng":103.805621,"n":10},{"prefix":"297","region":"Watten Estate / Novena / Thomson","lat":1.328542,"lng":103.840074,"n":10},{"prefix":"298","region":"Watten Estate / Novena / Thomson","lat":1.323248,"lng":103.822272,"n":10},{"prefix":"299","region":"Watten Estate / Novena / Thomson","lat":1.327444,"lng":103.817659,"n":10},{"prefix":"307","region":"Watten Estate / Novena / Thomson","lat":1.318059,"lng":103.844682,"n":10},{"prefix":"308","region":"Watten Estate / Novena / Thomson","lat":1.322196,"lng":103.834401,"n":10},{"prefix":"309","region":"Watten Estate / Novena / Thomson","lat":1.320634,"lng":103.833512,"n":10},{"prefix":"310","region":"Balestier / Toa Payoh / Serangoon","lat":1.336021,"lng":103.852957,"n":10},{"prefix":"311","region":"Balestier / Toa Payoh / Serangoon","lat":1.334887,"lng":103.854606,"n":5},{"prefix":"312","region":"Balestier / Toa Payoh / Serangoon","lat":1.336285,"lng":103.848443,"n":2},{"prefix":"313","region":"Balestier / Toa Payoh / Serangoon","lat":1.336286,"lng":103.847479,"n":1},{"prefix":"318","region":"Balestier / Toa Payoh / Serangoon","lat":1.343401,"lng":103.847289,"n":1},{"prefix":"319","region":"Balestier / Toa Payoh / Serangoon","lat":1.339707,"lng":103.850057,"n":10},{"prefix":"320","region":"Balestier / Toa Payoh / Serangoon","lat":1.327535,"lng":103.857288,"n":10},{"prefix":"321","region":"Balestier / Toa Payoh / Serangoon","lat":1.322933,"lng":103.856298,"n":6},{"prefix":"327","region":"Balestier / Toa Payoh / Serangoon","lat":1.320593,"lng":103.858135,"n":10},{"prefix":"328","region":"Balestier / Toa Payoh / Serangoon","lat":1.326732,"lng":103.866988,"n":10},{"prefix":"329","region":"Balestier / Toa Payoh / Serangoon","lat":1.326474,"lng":103.864687,"n":10},{"prefix":"330","region":"Balestier / Toa Payoh / Serangoon","lat":1.323009,"lng":103.871105,"n":6},{"prefix":"331","region":"Balestier / Toa Payoh / Serangoon","lat":1.320245,"lng":103.869118,"n":1},{"prefix":"338","region":"Balestier / Toa Payoh / Serangoon","lat":1.311405,"lng":103.861922,"n":10},{"prefix":"339","region":"Balestier / Toa Payoh / Serangoon","lat":1.309987,"lng":103.866669,"n":10},{"prefix":"340","region":"Macpherson / Braddell","lat":1.336602,"lng":103.872799,"n":2},{"prefix":"341","region":"Macpherson / Braddell","lat":1.334007,"lng":103.870431,"n":2},{"prefix":"342","region":"Macpherson / Braddell","lat":1.336863,"lng":103.87262,"n":2},{"prefix":"343","region":"Macpherson / Braddell","lat":1.337228,"lng":103.872887,"n":1},{"prefix":"347","region":"Macpherson / Braddell","lat":1.322921,"lng":103.877287,"n":10},{"prefix":"348","region":"Macpherson / Braddell","lat":1.329522,"lng":103.871083,"n":10},{"prefix":"349","region":"Macpherson / Braddell","lat":1.330474,"lng":103.874801,"n":10},{"prefix":"350","region":"Macpherson / Braddell","lat":1.334424,"lng":103.868697,"n":5},{"prefix":"357","region":"Macpherson / Braddell","lat":1.345576,"lng":103.86088,"n":10},{"prefix":"358","region":"Macpherson / Braddell","lat":1.347137,"lng":103.868316,"n":10},{"prefix":"359","region":"Macpherson / Braddell","lat":1.346777,"lng":103.866093,"n":10},{"prefix":"360","region":"Macpherson / Braddell","lat":1.340553,"lng":103.877837,"n":5},{"prefix":"361","region":"Macpherson / Braddell","lat":1.343517,"lng":103.876602,"n":2},{"prefix":"362","region":"Macpherson / Braddell","lat":1.342814,"lng":103.876283,"n":1},{"prefix":"363","region":"Macpherson / Braddell","lat":1.342655,"lng":103.875801,"n":1},{"prefix":"367","region":"Macpherson / Braddell","lat":1.333679,"lng":103.8864,"n":10},{"prefix":"368","region":"Macpherson / Braddell","lat":1.334778,"lng":103.885052,"n":10},{"prefix":"369","region":"Macpherson / Braddell","lat":1.332287,"lng":103.881261,"n":10},{"prefix":"370","region":"Macpherson / Braddell","lat":1.322652,"lng":103.885755,"n":8},{"prefix":"371","region":"Macpherson / Braddell","lat":1.327202,"lng":103.880967,"n":4},{"prefix":"372","region":"Macpherson / Braddell","lat":1.325266,"lng":103.889237,"n":2},{"prefix":"373","region":"Macpherson / Braddell","lat":1.327134,"lng":103.888589,"n":1},{"prefix":"380","region":"Geylang / Eunos","lat":1.32132,"lng":103.887278,"n":8},{"prefix":"381","region":"Geylang / Eunos","lat":1.317444,"lng":103.886374,"n":4},{"prefix":"382","region":"Geylang / Eunos","lat":1.311478,"lng":103.872688,"n":1},{"prefix":"383","region":"Geylang / Eunos","lat":1.311738,"lng":103.873095,"n":1},{"prefix":"387","region":"Geylang / Eunos","lat":1.313805,"lng":103.877483,"n":10},{"prefix":"388","region":"Geylang / Eunos","lat":1.314158,"lng":103.88495,"n":10},{"prefix":"389","region":"Geylang / Eunos","lat":1.310717,"lng":103.872739,"n":10},{"prefix":"390","region":"Geylang / Eunos","lat":1.308638,"lng":103.884645,"n":2},{"prefix":"391","region":"Geylang / Eunos","lat":1.307043,"lng":103.882688,"n":2},{"prefix":"397","region":"Geylang / Eunos","lat":1.311258,"lng":103.881244,"n":7},{"prefix":"398","region":"Geylang / Eunos","lat":1.312838,"lng":103.891132,"n":10},{"prefix":"399","region":"Geylang / Eunos","lat":1.309212,"lng":103.877243,"n":10},{"prefix":"400","region":"Geylang / Eunos","lat":1.329421,"lng":103.902317,"n":10},{"prefix":"408","region":"Geylang / Eunos","lat":1.327392,"lng":103.897394,"n":10},{"prefix":"409","region":"Geylang / Eunos","lat":1.316409,"lng":103.892692,"n":10},{"prefix":"410","region":"Geylang / Eunos","lat":1.325648,"lng":103.910112,"n":6},{"prefix":"411","region":"Geylang / Eunos","lat":1.333971,"lng":103.911585,"n":1},{"prefix":"415","region":"Geylang / Eunos","lat":1.32813,"lng":103.907691,"n":10},{"prefix":"416","region":"Geylang / Eunos","lat":1.337209,"lng":103.911956,"n":10},{"prefix":"417","region":"Geylang / Eunos","lat":1.323551,"lng":103.909763,"n":10},{"prefix":"418","region":"Geylang / Eunos","lat":1.32263,"lng":103.917843,"n":10},{"prefix":"419","region":"Geylang / Eunos","lat":1.32217,"lng":103.913945,"n":10},{"prefix":"423","region":"Katong / Joo Chiat / Amber Road","lat":1.311283,"lng":103.91489,"n":10},{"prefix":"424","region":"Katong / Joo Chiat / Amber Road","lat":1.308362,"lng":103.907141,"n":10},{"prefix":"425","region":"Katong / Joo Chiat / Amber Road","lat":1.309061,"lng":103.907191,"n":10},{"prefix":"426","region":"Katong / Joo Chiat / Amber Road","lat":1.315158,"lng":103.907227,"n":10},{"prefix":"427","region":"Katong / Joo Chiat / Amber Road","lat":1.315088,"lng":103.912047,"n":10},{"prefix":"428","region":"Katong / Joo Chiat / Amber Road","lat":1.315316,"lng":103.910663,"n":10},{"prefix":"429","region":"Katong / Joo Chiat / Amber Road","lat":1.308814,"lng":103.913195,"n":10},{"prefix":"430","region":"Katong / Joo Chiat / Amber Road","lat":1.30028,"lng":103.880475,"n":2},{"prefix":"431","region":"Katong / Joo Chiat / Amber Road","lat":1.301564,"lng":103.884028,"n":2},{"prefix":"432","region":"Katong / Joo Chiat / Amber Road","lat":1.301481,"lng":103.883496,"n":1},{"prefix":"436","region":"Katong / Joo Chiat / Amber Road","lat":1.304183,"lng":103.890982,"n":10},{"prefix":"437","region":"Katong / Joo Chiat / Amber Road","lat":1.299982,"lng":103.896913,"n":10},{"prefix":"438","region":"Katong / Joo Chiat / Amber Road","lat":1.29786,"lng":103.888916,"n":10},{"prefix":"439","region":"Katong / Joo Chiat / Amber Road","lat":1.300254,"lng":103.88585,"n":10},{"prefix":"440","region":"Katong / Joo Chiat / Amber Road","lat":1.302139,"lng":103.906749,"n":8},{"prefix":"441","region":"Katong / Joo Chiat / Amber Road","lat":1.303781,"lng":103.912904,"n":3},{"prefix":"449","region":"Katong / Joo Chiat / Amber Road","lat":1.305834,"lng":103.921438,"n":9},{"prefix":"454","region":"Katong / Joo Chiat / Amber Road","lat":1.309428,"lng":103.922016,"n":10},{"prefix":"455","region":"Katong / Joo Chiat / Amber Road","lat":1.314415,"lng":103.922075,"n":10},{"prefix":"456","region":"Katong / Joo Chiat / Amber Road","lat":1.318049,"lng":103.915681,"n":10},{"prefix":"457","region":"Katong / Joo Chiat / Amber Road","lat":1.31362,"lng":103.921182,"n":10},{"prefix":"458","region":"Katong / Joo Chiat / Amber Road","lat":1.318052,"lng":103.914515,"n":10},{"prefix":"459","region":"Katong / Joo Chiat / Amber Road","lat":1.312368,"lng":103.924927,"n":10},{"prefix":"460","region":"Bedok / Upper East Coast / Eastwood / Kew Drive","lat":1.332005,"lng":103.938768,"n":10},{"prefix":"461","region":"Bedok / Upper East Coast / Eastwood / Kew Drive","lat":1.329847,"lng":103.920798,"n":10},{"prefix":"462","region":"Bedok / Upper East Coast / Eastwood / Kew Drive","lat":1.31451,"lng":103.946032,"n":5},{"prefix":"463","region":"Bedok / Upper East Coast / Eastwood / Kew Drive","lat":1.3226,"lng":103.939793,"n":1},{"prefix":"465","region":"Bedok / Upper East Coast / Eastwood / Kew Drive","lat":1.31731,"lng":103.943245,"n":10},{"prefix":"466","region":"Bedok / Upper East Coast / Eastwood / Kew Drive","lat":1.320576,"lng":103.949552,"n":10},{"prefix":"467","region":"Bedok / Upper East Coast / Eastwood / Kew Drive","lat":1.319422,"lng":103.93743,"n":10},{"prefix":"468","region":"Bedok / Upper East Coast / Eastwood / Kew Drive","lat":1.329965,"lng":103.943117,"n":10},{"prefix":"469","region":"Bedok / Upper East Coast / Eastwood / Kew Drive","lat":1.328767,"lng":103.9177,"n":10},{"prefix":"470","region":"Bedok / Upper East Coast / Eastwood / Kew Drive","lat":1.33429,"lng":103.912135,"n":10},{"prefix":"471","region":"Bedok / Upper East Coast / Eastwood / Kew Drive","lat":1.336472,"lng":103.936354,"n":3},{"prefix":"478","region":"Bedok / Upper East Coast / Eastwood / Kew Drive","lat":1.337251,"lng":103.936126,"n":1},{"prefix":"479","region":"Bedok / Upper East Coast / Eastwood / Kew Drive","lat":1.338234,"lng":103.920991,"n":9},{"prefix":"485","region":"Bedok / Upper East Coast / Eastwood / Kew Drive","lat":1.335362,"lng":103.948993,"n":4},{"prefix":"486","region":"Bedok / Upper East Coast / Eastwood / Kew Drive","lat":1.333602,"lng":103.965412,"n":10},{"prefix":"487","region":"Bedok / Upper East Coast / Eastwood / Kew Drive","lat":1.335729,"lng":103.953301,"n":10},{"prefix":"488","region":"Bedok / Upper East Coast / Eastwood / Kew Drive","lat":1.333375,"lng":103.945459,"n":10},{"prefix":"489","region":"Bedok / Upper East Coast / Eastwood / Kew Drive","lat":1.330299,"lng":103.94907,"n":10},{"prefix":"498","region":"Loyang / Changi","lat":1.348478,"lng":103.970469,"n":10},{"prefix":"499","region":"Loyang / Changi","lat":1.353734,"lng":104.029755,"n":9},{"prefix":"500","region":"Loyang / Changi","lat":1.388853,"lng":103.986846,"n":1},{"prefix":"506","region":"Loyang / Changi","lat":1.372352,"lng":103.964649,"n":10},{"prefix":"507","region":"Loyang / Changi","lat":1.362603,"lng":103.972302,"n":10},{"prefix":"508","region":"Loyang / Changi","lat":1.402746,"lng":103.970135,"n":10},{"prefix":"509","region":"Loyang / Changi","lat":1.391543,"lng":103.977097,"n":10},{"prefix":"819","region":"Loyang / Changi","lat":1.343211,"lng":103.980696,"n":6},{"prefix":"510","region":"Tampines / Pasir Ris","lat":1.364542,"lng":103.957472,"n":10},{"prefix":"511","region":"Tampines / Pasir Ris","lat":1.364786,"lng":103.956876,"n":10},{"prefix":"512","region":"Tampines / Pasir Ris","lat":1.371851,"lng":103.961182,"n":4},{"prefix":"513","region":"Tampines / Pasir Ris","lat":1.36996,"lng":103.947452,"n":1},{"prefix":"518","region":"Tampines / Pasir Ris","lat":1.378155,"lng":103.961704,"n":10},{"prefix":"519","region":"Tampines / Pasir Ris","lat":1.381859,"lng":103.943386,"n":10},{"prefix":"520","region":"Tampines / Pasir Ris","lat":1.34553,"lng":103.959249,"n":10},{"prefix":"521","region":"Tampines / Pasir Ris","lat":1.355159,"lng":103.954013,"n":10},{"prefix":"522","region":"Tampines / Pasir Ris","lat":1.35292,"lng":103.929501,"n":9},{"prefix":"523","region":"Tampines / Pasir Ris","lat":1.336663,"lng":103.939479,"n":6},{"prefix":"524","region":"Tampines / Pasir Ris","lat":1.364042,"lng":103.952424,"n":4},{"prefix":"525","region":"Tampines / Pasir Ris","lat":1.364421,"lng":103.95294,"n":1},{"prefix":"528","region":"Tampines / Pasir Ris","lat":1.363606,"lng":103.938941,"n":10},{"prefix":"529","region":"Tampines / Pasir Ris","lat":1.341859,"lng":103.940461,"n":10},{"prefix":"530","region":"Serangoon Garden / Hougang / Punggol","lat":1.362658,"lng":103.891922,"n":10},{"prefix":"531","region":"Serangoon Garden / Hougang / Punggol","lat":1.348265,"lng":103.888226,"n":10},{"prefix":"532","region":"Serangoon Garden / Hougang / Punggol","lat":1.386369,"lng":103.88283,"n":5},{"prefix":"533","region":"Serangoon Garden / Hougang / Punggol","lat":1.3662,"lng":103.890948,"n":10},{"prefix":"534","region":"Serangoon Garden / Hougang / Punggol","lat":1.350275,"lng":103.882696,"n":10},{"prefix":"535","region":"Serangoon Garden / Hougang / Punggol","lat":1.342657,"lng":103.884239,"n":10},{"prefix":"536","region":"Serangoon Garden / Hougang / Punggol","lat":1.349141,"lng":103.880663,"n":10},{"prefix":"537","region":"Serangoon Garden / Hougang / Punggol","lat":1.340462,"lng":103.889547,"n":10},{"prefix":"538","region":"Serangoon Garden / Hougang / Punggol","lat":1.34629,"lng":103.878974,"n":10},{"prefix":"539","region":"Serangoon Garden / Hougang / Punggol","lat":1.352124,"lng":103.891433,"n":10},{"prefix":"540","region":"Serangoon Garden / Hougang / Punggol","lat":1.390264,"lng":103.893032,"n":10},{"prefix":"541","region":"Serangoon Garden / Hougang / Punggol","lat":1.398271,"lng":103.899278,"n":10},{"prefix":"542","region":"Serangoon Garden / Hougang / Punggol","lat":1.387846,"lng":103.898952,"n":10},{"prefix":"543","region":"Serangoon Garden / Hougang / Punggol","lat":1.3973,"lng":103.899988,"n":10},{"prefix":"544","region":"Serangoon Garden / Hougang / Punggol","lat":1.396562,"lng":103.894238,"n":10},{"prefix":"545","region":"Serangoon Garden / Hougang / Punggol","lat":1.361978,"lng":103.879292,"n":10},{"prefix":"546","region":"Serangoon Garden / Hougang / Punggol","lat":1.363975,"lng":103.884851,"n":10},{"prefix":"547","region":"Serangoon Garden / Hougang / Punggol","lat":1.365752,"lng":103.879165,"n":10},{"prefix":"548","region":"Serangoon Garden / Hougang / Punggol","lat":1.360333,"lng":103.882113,"n":10},{"prefix":"549","region":"Serangoon Garden / Hougang / Punggol","lat":1.35929,"lng":103.879902,"n":10},{"prefix":"550","region":"Serangoon Garden / Hougang / Punggol","lat":1.352785,"lng":103.873447,"n":10},{"prefix":"551","region":"Serangoon Garden / Hougang / Punggol","lat":1.367441,"lng":103.875215,"n":3},{"prefix":"554","region":"Serangoon Garden / Hougang / Punggol","lat":1.365794,"lng":103.874504,"n":10},{"prefix":"555","region":"Serangoon Garden / Hougang / Punggol","lat":1.366477,"lng":103.862331,"n":10},{"prefix":"556","region":"Serangoon Garden / Hougang / Punggol","lat":1.365007,"lng":103.862969,"n":10},{"prefix":"557","region":"Serangoon Garden / Hougang / Punggol","lat":1.356075,"lng":103.864669,"n":10},{"prefix":"558","region":"Serangoon Garden / Hougang / Punggol","lat":1.368406,"lng":103.864088,"n":10},{"prefix":"559","region":"Serangoon Garden / Hougang / Punggol","lat":1.360227,"lng":103.861479,"n":10},{"prefix":"820","region":"Serangoon Garden / Hougang / Punggol","lat":1.401471,"lng":103.906702,"n":10},{"prefix":"821","region":"Serangoon Garden / Hougang / Punggol","lat":1.397404,"lng":103.908974,"n":10},{"prefix":"822","region":"Serangoon Garden / Hougang / Punggol","lat":1.407956,"lng":103.896401,"n":10},{"prefix":"823","region":"Serangoon Garden / Hougang / Punggol","lat":1.419472,"lng":103.90696,"n":10},{"prefix":"824","region":"Serangoon Garden / Hougang / Punggol","lat":1.404826,"lng":103.898302,"n":6},{"prefix":"825","region":"Serangoon Garden / Hougang / Punggol","lat":1.401718,"lng":103.907177,"n":1},{"prefix":"828","region":"Serangoon Garden / Hougang / Punggol","lat":1.405097,"lng":103.895362,"n":10},{"prefix":"829","region":"Serangoon Garden / Hougang / Punggol","lat":1.416263,"lng":103.904057,"n":10},{"prefix":"560","region":"Bishan / Ang Mo Kio","lat":1.367687,"lng":103.834747,"n":10},{"prefix":"561","region":"Bishan / Ang Mo Kio","lat":1.367522,"lng":103.846888,"n":6},{"prefix":"562","region":"Bishan / Ang Mo Kio","lat":1.36833,"lng":103.858496,"n":2},{"prefix":"563","region":"Bishan / Ang Mo Kio","lat":1.368565,"lng":103.857943,"n":2},{"prefix":"564","region":"Bishan / Ang Mo Kio","lat":1.36867,"lng":103.857659,"n":1},{"prefix":"567","region":"Bishan / Ang Mo Kio","lat":1.379831,"lng":103.847345,"n":10},{"prefix":"568","region":"Bishan / Ang Mo Kio","lat":1.38114,"lng":103.836591,"n":10},{"prefix":"569","region":"Bishan / Ang Mo Kio","lat":1.371625,"lng":103.833791,"n":10},{"prefix":"570","region":"Bishan / Ang Mo Kio","lat":1.349762,"lng":103.852473,"n":10},{"prefix":"571","region":"Bishan / Ang Mo Kio","lat":1.349143,"lng":103.848645,"n":4},{"prefix":"572","region":"Bishan / Ang Mo Kio","lat":1.350834,"lng":103.853667,"n":3},{"prefix":"573","region":"Bishan / Ang Mo Kio","lat":1.351106,"lng":103.854171,"n":10},{"prefix":"574","region":"Bishan / Ang Mo Kio","lat":1.352227,"lng":103.847724,"n":10},{"prefix":"575","region":"Bishan / Ang Mo Kio","lat":1.361195,"lng":103.830376,"n":10},{"prefix":"576","region":"Bishan / Ang Mo Kio","lat":1.354239,"lng":103.841321,"n":10},{"prefix":"577","region":"Bishan / Ang Mo Kio","lat":1.353788,"lng":103.837252,"n":10},{"prefix":"578","region":"Bishan / Ang Mo Kio","lat":1.355157,"lng":103.835365,"n":10},{"prefix":"579","region":"Bishan / Ang Mo Kio","lat":1.356704,"lng":103.827151,"n":10},{"prefix":"587","region":"Upper Bukit Timah / Clementi Park / Ulu Pandan","lat":1.343943,"lng":103.788045,"n":10},{"prefix":"588","region":"Upper Bukit Timah / Clementi Park / Ulu Pandan","lat":1.339397,"lng":103.781393,"n":10},{"prefix":"589","region":"Upper Bukit Timah / Clementi Park / Ulu Pandan","lat":1.337342,"lng":103.785699,"n":10},{"prefix":"590","region":"Upper Bukit Timah / Clementi Park / Ulu Pandan","lat":1.338202,"lng":103.774523,"n":2},{"prefix":"596","region":"Upper Bukit Timah / Clementi Park / Ulu Pandan","lat":1.339342,"lng":103.76978,"n":10},{"prefix":"597","region":"Upper Bukit Timah / Clementi Park / Ulu Pandan","lat":1.324801,"lng":103.765965,"n":10},{"prefix":"598","region":"Upper Bukit Timah / Clementi Park / Ulu Pandan","lat":1.335822,"lng":103.767402,"n":10},{"prefix":"599","region":"Upper Bukit Timah / Clementi Park / Ulu Pandan","lat":1.336457,"lng":103.769845,"n":10},{"prefix":"600","region":"Jurong","lat":1.323079,"lng":103.737791,"n":10},{"prefix":"601","region":"Jurong","lat":1.338538,"lng":103.746223,"n":7},{"prefix":"602","region":"Jurong","lat":1.319382,"lng":103.743588,"n":2},{"prefix":"603","region":"Jurong","lat":1.337888,"lng":103.746604,"n":1},{"prefix":"604","region":"Jurong","lat":1.33789,"lng":103.746039,"n":1},{"prefix":"605","region":"Jurong","lat":1.337578,"lng":103.746868,"n":1},{"prefix":"608","region":"Jurong","lat":1.312697,"lng":103.731752,"n":10},{"prefix":"609","region":"Jurong","lat":1.313717,"lng":103.732432,"n":10},{"prefix":"610","region":"Jurong","lat":1.332332,"lng":103.721766,"n":10},{"prefix":"611","region":"Jurong","lat":1.327087,"lng":103.727909,"n":5},{"prefix":"612","region":"Jurong","lat":1.330645,"lng":103.722322,"n":3}];
+    const COLORS  = {"Anson / Tanjong Pagar": "#e55050", "Ardmore / Bukit Timah / Holland Road / Tanglin": "#e57950", "Balestier / Toa Payoh / Serangoon": "#e5a150", "Bedok / Upper East Coast / Eastwood / Kew Drive": "#e5ca50", "Bishan / Ang Mo Kio": "#d7e550", "Geylang / Eunos": "#afe550", "High Street / Beach Road (part)": "#86e550", "Jurong": "#5de550", "Katong / Joo Chiat / Amber Road": "#50e56b", "Little India": "#50e594", "Loyang / Changi": "#50e5bc", "Macpherson / Braddell": "#50e5e5", "Middle Road / Golden Mile": "#50bce5", "Orchard / Cairnhill / River Valley": "#5094e5", "Pasir Panjang / Hong Leong Garden / Clementi New Town": "#506be5", "Queenstown / Tiong Bahru": "#5d50e5", "Raffles Place / Cecil / Marina / People's Park": "#8650e5", "Serangoon Garden / Hougang / Punggol": "#af50e5", "Tampines / Pasir Ris": "#d750e5", "Telok Blangah / Harbourfront": "#e550ca", "Upper Bukit Timah / Clementi Park / Ulu Pandan": "#e550a1", "Watten Estate / Novena / Thomson": "#e55079"};
+    const REGIONS = ["Anson / Tanjong Pagar", "Ardmore / Bukit Timah / Holland Road / Tanglin", "Balestier / Toa Payoh / Serangoon", "Bedok / Upper East Coast / Eastwood / Kew Drive", "Bishan / Ang Mo Kio", "Geylang / Eunos", "High Street / Beach Road (part)", "Jurong", "Katong / Joo Chiat / Amber Road", "Little India", "Loyang / Changi", "Macpherson / Braddell", "Middle Road / Golden Mile", "Orchard / Cairnhill / River Valley", "Pasir Panjang / Hong Leong Garden / Clementi New Town", "Queenstown / Tiong Bahru", "Raffles Place / Cecil / Marina / People's Park", "Serangoon Garden / Hougang / Punggol", "Tampines / Pasir Ris", "Telok Blangah / Harbourfront", "Upper Bukit Timah / Clementi Park / Ulu Pandan", "Watten Estate / Novena / Thomson"];
+  </script>
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useMemo } = React;
+
+    function regionMarkerCount(region) {
+      return MARKERS.filter(m => m.region === region).length;
+    }
+
+    function App() {
+      const mapDivRef = useRef(null);
+      const leafletMap = useRef(null);
+      const leafletMarkers = useRef([]);
+
+      const [activeRegions, setActiveRegions] = useState(() => new Set(REGIONS));
+      const [search, setSearch]               = useState('');
+      const [hoverRegion, setHoverRegion]     = useState(null);
+      const [selected, setSelected]           = useState(null);
+
+      // Filtered markers
+      const visible = useMemo(() => {
+        const q = search.trim();
+        return MARKERS.filter(m =>
+          activeRegions.has(m.region) &&
+          (q === '' || m.prefix.startsWith(q))
+        );
+      }, [activeRegions, search]);
+
+      // Init Leaflet once
+      useEffect(() => {
+        const map = L.map(mapDivRef.current, {
+          center: [1.3521, 103.8198],
+          zoom: 11,
+          zoomControl: true,
+        });
+        L.tileLayer(
+          'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+          { attribution: '&copy; OpenStreetMap &copy; CARTO', subdomains: 'abcd', maxZoom: 20 }
+        ).addTo(map);
+        leafletMap.current = map;
+        return () => map.remove();
+      }, []);
+
+      // Redraw markers when filters or selection change
+      useEffect(() => {
+        if (!leafletMap.current) return;
+        leafletMarkers.current.forEach(m => m.remove());
+        leafletMarkers.current = [];
+
+        visible.forEach(d => {
+          const isHov = hoverRegion === d.region;
+          const isSel = selected && selected.prefix === d.prefix;
+          const color = COLORS[d.region] || '#888';
+          const marker = L.circleMarker([d.lat, d.lng], {
+            radius: isSel ? 9 : isHov ? 8 : 6,
+            color: isSel ? '#fff' : color,
+            fillColor: color,
+            fillOpacity: isHov || isSel ? 1 : 0.82,
+            weight: isSel ? 2.5 : isHov ? 2 : 1.5,
+          }).addTo(leafletMap.current);
+
+          marker.bindTooltip(
+            `<b>${d.prefix}xxx</b><br><span style="color:#888">${d.region}</span>`,
+            { sticky: true, className: 'sg-tooltip' }
+          );
+
+          marker.on('click', () => setSelected(d));
+          leafletMarkers.current.push(marker);
+        });
+      }, [visible, hoverRegion, selected]);
+
+      function toggleRegion(region) {
+        setActiveRegions(prev => {
+          const next = new Set(prev);
+          if (next.has(region)) next.delete(region);
+          else next.add(region);
+          return next;
+        });
+      }
+
+      function zoomToRegion(region, e) {
+        e.stopPropagation();
+        if (!leafletMap.current) return;
+        const pts = MARKERS.filter(m => m.region === region && activeRegions.has(region));
+        if (!pts.length) return;
+        const bounds = L.latLngBounds(pts.map(m => [m.lat, m.lng]));
+        leafletMap.current.flyToBounds(bounds, { padding: [40, 40], duration: 0.8 });
+      }
+
+      const visibleCount = visible.length;
+      const totalCount   = MARKERS.length;
+
+      return (
+        <>
+          <div className="sidebar">
+            <div className="sidebar-header">
+              <h1>Singapore Postal Regions</h1>
+              <p>{REGIONS.length} regions &middot; {totalCount} mapped prefixes</p>
+            </div>
+
+            <div className="search-box">
+              <input
+                type="text"
+                placeholder="Search postal prefix (e.g. 078)..."
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                maxLength={3}
+              />
+            </div>
+
+            <div className="filter-controls">
+              <button onClick={() => setActiveRegions(new Set(REGIONS))}>Select all</button>
+              <button onClick={() => setActiveRegions(new Set())}>Clear all</button>
+            </div>
+
+            <div className="stats-bar">
+              Showing <span>{visibleCount}</span> of {totalCount} prefixes
+            </div>
+
+            <div className="region-list">
+              {REGIONS.map(region => {
+                const active = activeRegions.has(region);
+                const count  = regionMarkerCount(region);
+                return (
+                  <div
+                    key={region}
+                    className={'region-item' + (active ? '' : ' disabled') + (hoverRegion === region ? ' highlighted' : '')}
+                    onClick={() => toggleRegion(region)}
+                    onMouseEnter={() => setHoverRegion(region)}
+                    onMouseLeave={() => setHoverRegion(null)}
+                  >
+                    <div
+                      className="color-dot"
+                      style={{ background: active ? COLORS[region] : '#374151' }}
+                    />
+                    <span className="region-name">{region}</span>
+                    <span className="region-count">{count}</span>
+                    <button className="zoom-btn" onClick={e => zoomToRegion(region, e)} title="Zoom to region">
+                      ⊕
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="map-container">
+            <div ref={mapDivRef} id="map" />
+
+            {selected && (
+              <div className="info-panel">
+                <div className="info-panel-header">
+                  <span className="info-panel-prefix">
+                    <span className="info-dot" style={{ background: COLORS[selected.region] }} />
+                    {selected.prefix}xxx
+                  </span>
+                  <button className="info-panel-close" onClick={() => setSelected(null)}>✕</button>
+                </div>
+                <div className="info-region">{selected.region}</div>
+                <div className="info-row"><span>Lat</span><span>{selected.lat.toFixed(5)}</span></div>
+                <div className="info-row"><span>Lng</span><span>{selected.lng.toFixed(5)}</span></div>
+                <div className="info-row"><span>Blocks sampled</span><span>{selected.n}</span></div>
+              </div>
+            )}
+          </div>
+        </>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
