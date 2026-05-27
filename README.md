@@ -9,7 +9,9 @@ The toolkit is built around two facts about Singapore postal codes:
 1. The **first 2 digits** identify a *postal sector*, which maps to a
    named region (e.g. `76` → Yishun / Sembawang). The mapping comes from
    the URA / SingPost published district list and lives in
-   `postal_geocoder.py` as the `SECTOR_TO_REGION` dictionary.
+   `sector_snapshot.json`, which `postal_geocoder.py` loads at import time
+   as the `SECTOR_TO_REGION` dictionary. Edit the JSON to add or change
+   sectors; the Python file never needs to change.
 2. The **full 6-digit** postal identifies a specific building/block. Real
    blocks for a given 3-digit prefix are discovered by probing the
    [OneMap API](https://www.onemap.gov.sg/apidocs/) across the 1000-suffix
@@ -106,17 +108,45 @@ raw de-identified CSV (3-digit postal)
 final geocoded CSV
 ```
 
+## Visualisation
+
+Two standalone HTML files visualise the atlas. Both require no server —
+open them directly in a browser.
+
+### `region_postal_map.html` — Folium map (generated)
+
+Produced by `postal_geocoder.py`. Renders a full-page Leaflet map with one
+coloured circle per 3-digit prefix, colour-coded by region. A fixed legend
+in the bottom-left lists every region and its colour. Hover/click a dot for
+its prefix and region name.
+
+### `region_postal_map_react.html` — React + Leaflet explorer
+
+A richer, self-contained single-file app. Features:
+
+- **Sidebar** — scrollable region list; click a region to highlight its dots
+  on the map and dim all others.
+- **Search** — filters the region list in real time.
+- **Select all / clear** buttons — toggle all regions at once.
+- **Stats bar** — shows how many regions / prefixes are currently visible.
+
+Load `region_postal_pairings.csv` via the in-page file picker (or edit the
+`DATA_URL` constant at the top of the `<script>` block to point at a hosted
+copy).
+
 ## Files at a glance
 
 | File | Purpose |
 | --- | --- |
-| `postal_geocoder.py` | Sector→region dictionary, OneMap helpers, atlas builder |
+| `sector_snapshot.json` | Authoritative sector→region mapping (edit here to update regions) |
+| `postal_geocoder.py` | Loads sector map, OneMap helpers, atlas builder |
 | `postal_refilling.py` | 3-digit → full 6-digit refill, town-aware |
 | `fill_missing_coords.py` | Borrow coords from sibling rows |
 | `requirements.txt` | Python dependencies |
 | `onemap_prefix_cache.json` | Generated OneMap cache (gitignored) |
 | `region_postal_pairings.csv` | Generated atlas CSV |
-| `region_postal_map.html` | Generated atlas map |
+| `region_postal_map.html` | Generated Folium map — one dot per prefix, coloured by region |
+| `region_postal_map_react.html` | Interactive React + Leaflet explorer with sidebar and search |
 
 ## Notes
 
@@ -124,6 +154,8 @@ final geocoded CSV
   for the same prefix are free. Delete the file to force a refresh.
 - `data/` and `*.csv` are gitignored — inputs typically contain
   de-identified PHI and should not be committed.
-- The sector dictionary covers the standard residential / commercial
-  sectors. A handful of seldom-used sectors (e.g. `74`) are intentionally
-  omitted; `region_for_prefix` returns `None` for those.
+- The sector mapping covers the standard residential / commercial sectors.
+  A handful of seldom-used sectors (e.g. `74`) are intentionally omitted;
+  `region_for_prefix` returns `None` for those. To add or remap a sector,
+  edit `sector_snapshot.json` and delete any stale entries from
+  `onemap_prefix_cache.json` for the affected prefixes.
